@@ -1,0 +1,122 @@
+version: '3.8'
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: sasi_mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpassword
+      MYSQL_USER: library_user
+      MYSQL_PASSWORD: library_password
+    ports:
+      - "4000:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./scripts/init-databases.sql:/docker-entrypoint-initdb.d/init-databases.sql:ro
+    networks:
+      - library_network
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-prootpassword"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+
+  book-service:
+    build: ./services/book_service
+    container_name: book_service
+    environment:
+      DATABASE_URL: mysql+pymysql://library_user:library_password@mysql:3306/book_db
+      SERVICE_PORT: 8001
+    ports:
+      - "8001:8001"
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - library_network
+
+  member-service:
+    build: ./services/member_service
+    container_name: member_service
+    environment:
+      DATABASE_URL: mysql+pymysql://library_user:library_password@mysql:3306/member_db
+      SERVICE_PORT: 8002
+      ADMIN_MEMBER_ID: admin
+      ADMIN_NAME: Administrator
+      ADMIN_EMAIL: admin@library.com
+      ADMIN_PASSWORD: admin123
+    ports:
+      - "8002:8002"
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - library_network
+
+  borrowing-service:
+    build: ./services/borrowing_service
+    container_name: borrowing_service
+    environment:
+      DATABASE_URL: mysql+pymysql://library_user:library_password@mysql:3306/borrowing_db
+      SERVICE_PORT: 8003
+      BOOK_SERVICE_URL: http://book-service:8001
+      MEMBER_SERVICE_URL: http://member-service:8002
+    ports:
+      - "8003:8003"
+    depends_on:
+      mysql:
+        condition: service_healthy
+      book-service:
+        condition: service_started
+      member-service:
+        condition: service_started
+    networks:
+      - library_network
+
+  return-service:
+    build: ./services/return_service
+    container_name: return_service
+    environment:
+      DATABASE_URL: mysql+pymysql://library_user:library_password@mysql:3306/return_db
+      SERVICE_PORT: 8004
+      BOOK_SERVICE_URL: http://book-service:8001
+      BORROWING_SERVICE_URL: http://borrowing-service:8003
+    ports:
+      - "8004:8004"
+    depends_on:
+      mysql:
+        condition: service_healthy
+      book-service:
+        condition: service_started
+      borrowing-service:
+        condition: service_started
+    networks:
+      - library_network
+
+  graphql-gateway:
+    build: ./gateway
+    container_name: graphql_gateway
+    environment:
+      BOOK_SERVICE_URL: http://book-service:8001
+      MEMBER_SERVICE_URL: http://member-service:8002
+      BORROWING_SERVICE_URL: http://borrowing-service:8003
+      RETURN_SERVICE_URL: http://return-service:8004
+      GATEWAY_PORT: 8000
+    ports:
+      - "8000:8000"
+    depends_on:
+      - book-service
+      - member-service
+      - borrowing-service
+      - return-service
+    networks:
+      - library_network
+
+volumes:
+  mysql_data:
+
+networks:
+  library_network:
+    driver: bridge
+

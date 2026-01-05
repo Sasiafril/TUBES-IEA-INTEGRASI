@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistem Peminjaman Buku - Perpustakaan</title>
+    <link rel="stylesheet" href="styles.css">
+    <style>
+        /* Additional inline styles if needed */
+    </style>
+</head>
+<body>
+    <!-- Auth Modal -->
+    <div id="auth-modal" class="modal">
+        <div class="modal-content">
+            <span class="close" onclick="closeAuthModal()">&times;</span>
+            <div id="auth-tabs">
+                <button class="auth-tab-btn active" onclick="showAuthTab('signin', this)">Masuk</button>
+                <button class="auth-tab-btn" onclick="showAuthTab('signup', this)">Daftar</button>
+            </div>
+            
+            <!-- Sign In -->
+            <div id="signin-form" class="auth-form active">
+                <h2>Masuk</h2>
+                <form id="signin-form-element" onsubmit="handleSignIn(event)">
+                    <div class="form-group">
+                        <label>ID Anggota</label>
+                        <input type="text" id="signin-member-id" required placeholder="Masukkan ID Anggota">
+                        <div class="field-error" id="signin-member-id-error" aria-live="polite"></div>
+                    </div>
+                    <div class="form-group">
+                        <label>Password</label>
+                        <input type="password" id="signin-password" required placeholder="Masukkan password">
+                        <div class="field-error" id="signin-password-error" aria-live="polite"></div>
+                    </div>
+                    <button type="submit" class="btn-submit"><span class="btn-text">Masuk</span><span class="spinner" aria-hidden="true"></span></button>
+                </form>
+            </div>
+            
+            <!-- Sign Up -->
+            <div id="signup-form" class="auth-form">
+                <h2>Daftar Anggota Baru</h2>
+                <form id="signup-form-element" onsubmit="handleSignUp(event)">
+                    <div class="form-group">
+                        <label>ID Anggota</label>
+                        <input type="text" id="signup-member-id" required placeholder="Contoh: MEM001">
+                        <div class="field-error" id="signup-member-id-error" aria-live="polite"></div>
+                    </div>
+                    <div class="form-group">
+                        <label>Nama Lengkap</label>
+                        <input type="text" id="signup-name" required>
+                        <div class="field-error" id="signup-name-error" aria-live="polite"></div>
+                    </div>
+                    <div class="form-group">
+                        <label>Email</label>
+                        <input type="email" id="signup-email" required>
+                        <div class="field-error" id="signup-email-error" aria-live="polite"></div>
+                    </div>
+                    <div class="form-group">
+                        <label>No. Telepon</label>
+                        <input type="text" id="signup-phone">
+                        <div class="field-error" id="signup-phone-error" aria-live="polite"></div>
+                    </div>
+                    <div class="form-group">
+                        <label>Password</label>
+                        <input type="password" id="signup-password" required placeholder="Minimal 6 karakter">
+                        <div class="field-error" id="signup-password-error" aria-live="polite"></div>
+                    </div>
+                    <div class="form-group">
+                        <label>Konfirmasi Password</label>
+                        <input type="password" id="signup-password-confirm" required placeholder="Konfirmasi password">
+                        <div class="field-error" id="signup-password-confirm-error" aria-live="polite"></div>
+                    </div>
+                    <button type="submit" class="btn-submit"><span class="btn-text">Daftar</span><span class="spinner" aria-hidden="true"></span></button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Borrow Modal -->
+    <div id="borrow-modal" class="modal">
+        <div class="modal-content">
+            <span class="close" onclick="closeBorrowModal()">&times;</span>
+            <h2>📥 Pinjam Buku</h2>
+            <div id="borrow-book-info"></div>
+            <form id="borrow-modal-form" onsubmit="handleBorrowFromModal(event)">
+                <div class="form-group">
+                    <label>ID Anggota</label>
+                    <input type="text" id="borrow-modal-member-id" required>
+                </div>
+                <div class="form-group">
+                    <label>Nama Peminjam</label>
+                    <input type="text" id="borrow-modal-member-name" placeholder="Nama peminjam (opsional)">
+                </div>
+                <div class="form-group">
+                    <label>Jatuh Tempo</label>
+                    <input type="date" id="borrow-modal-due-date" required>
+                </div>
+                <div class="form-actions">
+                    <button type="button" onclick="closeBorrowModal()">Batal</button>
+                    <button type="submit">Pinjam Buku</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Return Modal -->
+    <div id="return-modal" class="modal">
+        <div class="modal-content">
+            <span class="close" onclick="closeReturnModal()">&times;</span>
+            <h2>📤 Kembalikan Buku</h2>
+            <div id="return-book-info"></div>
+            <form id="return-modal-form" onsubmit="handleReturnFromModal(event)">
+                <div class="form-group">
+                    <label>ID Peminjaman</label>
+                    <input type="text" id="return-modal-borrowing-id" required placeholder="Masukkan ID Peminjaman (contoh: BOR-XXXXX)">
+                </div>
+                <div id="fine-info" class="fine-info" style="display: none;">
+                    <div class="fine-warning">
+                        <strong>⚠️ Keterlambatan Terdeteksi</strong>
+                        <p id="fine-details"></p>
+                    </div>
+                </div>
+                <div class="form-actions">
+                    <button type="button" onclick="closeReturnModal()">Batal</button>
+                    <button type="submit">Kembalikan Buku</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="container">
+        <header>
+            <div class="header-content">
+                <div>
+                    <h1>📚 Sistem Peminjaman Buku</h1>
+                    <p>Perpustakaan Digital - Microservices Architecture</p>
+                </div>
+                <div class="header-right">
+                    <div class="profile">
+                        <img src="assets/avatar.svg" alt="Avatar" class="avatar" />
+                    </div>
+                </div>
+                <div class="user-info" id="user-info" style="display: none;">
+                    <span id="user-name"></span>
+                    <button onclick="handleSignOut()" class="btn-signout">Keluar</button>
+                </div>
+                <button id="auth-btn" class="btn-auth" onclick="openAuthModal()">Masuk / Daftar</button>
+            </div>
+        </header>
+
+        <div class="layout">
+            <aside class="sidebar">
+                <div class="sidebar-header">
+                    <h2>Books</h2>
+                    <p class="sidebar-sub">Menu</p>
+                </div>
+
+
+
+                <nav class="menu">
+                    <ul>
+                        <li class="menu-item active" data-tab="dashboard" onclick="showTab('dashboard', event)">🏠 Dashboard</li>
+                        <li class="menu-item" data-tab="books" onclick="showTab('books', event)">📖 Manajemen Buku</li>
+                        <li class="menu-item" data-tab="members" onclick="showTab('members', event)">👥 Anggota</li>
+                        <li class="menu-item" data-tab="borrowing" onclick="showTab('borrowing', event)">📥 Peminjaman</li>
+                        <li class="menu-item" data-tab="return" onclick="showTab('return', event)">📤 Pengembalian</li>
+                    </ul>
+                </nav>
+            </aside>
+
+            <main class="main-content">
+                <div class="page-card">
+
+
+
+                <!-- Dashboard Tab -->
+                <div id="dashboard-tab" class="tab-content active">
+                    <div class="dashboard-header">
+                        <h2>Dashboard - Daftar Buku</h2>
+                        <div class="search-filter-bar">
+                            <input type="text" id="search-input" placeholder="🔍 Cari buku (judul, penulis, ISBN)..." onkeyup="handleSearch()">
+                            <select id="filter-select" onchange="handleFilter()">
+                                <option value="all">Semua Buku</option>
+                                <option value="available">Tersedia</option>
+                                <option value="unavailable">Tidak Tersedia</option>
+                                <option value="my-books">Buku yang Saya Pinjam</option>
+                            </select>
+                        </div>
+                        <div class="dashboard-category">
+                            <label for="category-select" class="category-label">Kategori</label>
+                            <select id="category-select" class="category-select" onchange="handleCategoryChange()">
+                                <option value="all">All Categories</option>
+                                <option value="Biography">Biography</option>
+                                <option value="Kids">Kids</option>
+                                <option value="Sports">Sports</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div id="dashboard-message" class="message"></div>
+                    <div class="books-grid" id="books-grid"></div>
+                    <div id="pagination" class="pagination"></div>
+                </div>
+                </div> <!-- .page-card -->
+
+                <!-- Tab Buku (Admin) -->
+                <div id="books-tab" class="tab-content">
+                    <h2>Manajemen Buku</h2>
+                    <div id="books-message" class="message"></div>
+                    
+                    <div class="form-group">
+                        <h3>Tambah Buku Baru</h3>
+                        <form id="add-book-form">
+                            <div class="form-group">
+                                <label>ISBN</label>
+                                <input type="text" id="book-isbn" required>
+                            </div>
+                            <div class="form-group">
+                                <label>Judul Buku</label>
+                                <input type="text" id="book-title" required>
+                            </div>
+                            <div class="form-group">
+                                <label>Penulis</label>
+                                <input type="text" id="book-author" required>
+                            </div>
+                            <div class="form-group">
+                                <label>Penerbit</label>
+                                <input type="text" id="book-publisher">
+                            </div>
+                            <div class="form-group">
+                                <label>Tahun Terbit</label>
+                                <input type="number" id="book-year">
+                            </div>
+                            <div class="form-group">
+                                <label>Jumlah Eksemplar</label>
+                                <input type="number" id="book-copies" value="1" min="1" required>
+                            </div>
+                            <div class="form-group">
+                                <label>Deskripsi</label>
+                                <textarea id="book-description" rows="3"></textarea>
+                            </div>
+                            <button type="submit">Tambah Buku</button>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- Tab Anggota -->
+                <div id="members-tab" class="tab-content">
+                    <h2>Manajemen Anggota</h2>
+                    <div id="members-message" class="message"></div>
+                    
+                    <div class="form-group">
+                        <h3>Daftarkan Anggota Baru</h3>
+                        <form id="add-member-form">
+                            <div class="form-group">
+                                <label>ID Anggota</label>
+                                <input type="text" id="member-id" required>
+                            </div>
+                            <div class="form-group">
+                                <label>Nama Lengkap</label>
+                                <input type="text" id="member-name" required>
+                            </div>
+                            <div class="form-group">
+                                <label>Email</label>
+                                <input type="email" id="member-email" required>
+                            </div>
+                            <div class="form-group">
+                                <label>No. Telepon</label>
+                                <input type="text" id="member-phone">
+                            </div>
+                            <div class="form-group">
+                                <label>Alamat</label>
+                                <textarea id="member-address" rows="3"></textarea>
+                            </div>
+                            <button type="submit">Daftarkan Anggota</button>
+                        </form>
+                    </div>
+
+                    <div class="form-group">
+                        <h3>Daftar Anggota</h3>
+                        <button onclick="loadMembers()">Refresh Daftar Anggota</button>
+                        <div id="members-list"></div>
+                    </div>
+                </div>
+
+                <!-- Tab Peminjaman -->
+                <div id="borrowing-tab" class="tab-content">
+                    <h2>Peminjaman Buku</h2>
+                    <div id="borrowing-message" class="message"></div>
+                    
+                    <div class="form-group">
+                        <h3>Pinjam Buku</h3>
+                        <form id="borrow-form">
+                            <div class="form-group">
+                                <label>Pilih Buku</label>
+                                <select id="borrow-book-id" required>
+                                    <option value="">-- Pilih Buku --</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label>ID Anggota</label>
+                                <input type="text" id="borrow-member-id" required>
+                            </div>
+                            <div class="form-group">
+                                <label>Nama Peminjam</label>
+                                <input type="text" id="borrow-member-name" placeholder="Nama peminjam (opsional)">
+                            </div>
+                            <div class="form-group">
+                                <label>Jatuh Tempo</label>
+                                <input type="date" id="borrow-due-date" required>
+                            </div>
+                            <button type="submit">Pinjam Buku</button>
+                        </form>
+                    </div>
+
+                    <div class="form-group">
+                        <h3>Daftar Peminjaman</h3>
+                        <button onclick="loadBorrowings()">Refresh Daftar Peminjaman</button>
+                        <div id="borrowings-list"></div>
+                    </div>
+                </div>
+
+                <!-- Tab Pengembalian -->
+                <div id="return-tab" class="tab-content">
+                    <h2>Pengembalian Buku</h2>
+                    <div id="return-message" class="message"></div>
+                    
+                    <div class="form-group">
+                        <h3>Kembalikan Buku</h3>
+                        <form id="return-form">
+                            <div class="form-group">
+                                <label>ID Peminjaman (Borrowing ID)</label>
+                                <input type="text" id="return-borrowing-id" placeholder="BOR-XXXXXX" required>
+                            </div>
+                            <button type="submit">Kembalikan Buku</button>
+                        </form>
+                    </div>
+
+                    <div class="form-group">
+                        <h3>Riwayat Pengembalian</h3>
+                        <button onclick="loadReturns()">Refresh Riwayat</button>
+                        <div id="returns-list"></div>
+                    </div>
+                </div>
+            </main>
+        </div>
+
+        <!-- Detail Modal -->
+        <div id="detail-modal" class="modal">
+            <div class="modal-content">
+                <span class="close" onclick="closeDetailModal()">&times;</span>
+                <div id="detail-modal-content"></div>
+            </div>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>

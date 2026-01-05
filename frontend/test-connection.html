@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test Connection</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+        }
+        .status {
+            padding: 15px;
+            margin: 10px 0;
+            border-radius: 5px;
+        }
+        .success {
+            background: #d4edda;
+            color: #155724;
+        }
+        .error {
+            background: #f8d7da;
+            color: #721c24;
+        }
+        button {
+            padding: 10px 20px;
+            background: #667eea;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        pre {
+            background: #f4f4f4;
+            padding: 15px;
+            border-radius: 5px;
+            overflow-x: auto;
+        }
+    </style>
+</head>
+<body>
+    <h1>🔍 Test Koneksi Backend</h1>
+    
+    <div>
+        <button onclick="testHealth()">Test Health Check</button>
+        <button onclick="testGraphQL()">Test GraphQL Query</button>
+        <button onclick="testAll()">Test Semua</button>
+    </div>
+
+    <div id="results"></div>
+
+    <script>
+        const GATEWAY_URL = 'http://localhost:8000';
+        const GRAPHQL_URL = 'http://localhost:8000/graphql';
+
+        function addResult(message, type = 'success') {
+            const results = document.getElementById('results');
+            const div = document.createElement('div');
+            div.className = `status ${type}`;
+            div.innerHTML = `<strong>${new Date().toLocaleTimeString()}</strong><br>${message}`;
+            results.appendChild(div);
+        }
+
+        async function testHealth() {
+            addResult('Testing health endpoint...', 'success');
+            try {
+                const response = await fetch(`${GATEWAY_URL}/health`);
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                }
+                const data = await response.json();
+                addResult(`✅ Health Check OK: ${JSON.stringify(data)}`, 'success');
+            } catch (error) {
+                addResult(`❌ Health Check Failed: ${error.message}`, 'error');
+                console.error('Health check error:', error);
+            }
+        }
+
+        async function testGraphQL() {
+            addResult('Testing GraphQL query...', 'success');
+            try {
+                const query = `
+                    query {
+                        books {
+                            id
+                            title
+                        }
+                    }
+                `;
+
+                const response = await fetch(GRAPHQL_URL, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ query })
+                });
+
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                }
+
+                const data = await response.json();
+                
+                if (data.errors) {
+                    throw new Error(`GraphQL Error: ${JSON.stringify(data.errors)}`);
+                }
+
+                addResult(`✅ GraphQL Query OK: Found ${data.data.books.length} books`, 'success');
+                addResult(`<pre>${JSON.stringify(data, null, 2)}</pre>`, 'success');
+            } catch (error) {
+                addResult(`❌ GraphQL Query Failed: ${error.message}`, 'error');
+                console.error('GraphQL error:', error);
+                
+                // Cek apakah ini CORS error
+                if (error.message.includes('Failed to fetch') || error.message.includes('CORS')) {
+                    addResult('⚠️ Kemungkinan masalah CORS. Pastikan backend sudah berjalan dan CORS sudah dikonfigurasi.', 'error');
+                }
+            }
+        }
+
+        async function testAll() {
+            document.getElementById('results').innerHTML = '';
+            await testHealth();
+            await new Promise(resolve => setTimeout(resolve, 1000));
+            await testGraphQL();
+        }
+
+        // Auto test on load
+        window.addEventListener('load', () => {
+            addResult('Halaman dimuat. Klik tombol untuk test koneksi.', 'success');
+        });
+    </script>
+</body>
+</html>
+

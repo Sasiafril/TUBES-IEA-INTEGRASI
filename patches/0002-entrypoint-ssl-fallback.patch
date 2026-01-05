@@ -1,0 +1,49 @@
+*** Begin Patch
+*** Update File: services/member_service/entrypoint.sh
+@@
+-echo "Waiting for MySQL at $MYSQL_HOST..."
+-until mysql -h "$MYSQL_HOST" -u"$MYSQL_USER" -p"$MYSQL_PASS" --ssl-mode=DISABLED -e "SELECT 1" > /dev/null 2>&1; do
+-  sleep 1
+-done
+-
+-echo "Checking for 'role' column in members table..."
+-ROLE_EXISTS=$(mysql -h "$MYSQL_HOST" -u"$MYSQL_USER" -p"$MYSQL_PASS" --ssl-mode=DISABLED -N -e "SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='members' AND COLUMN_NAME='role';" 2>/dev/null || echo 0)
+-
+-if [ "$ROLE_EXISTS" -eq "0" ]; then
+-  echo "Adding 'role' column..."
+-  mysql -h "$MYSQL_HOST" -u"$MYSQL_USER" -p"$MYSQL_PASS" --ssl-mode=DISABLED -e "ALTER TABLE members ADD COLUMN \`role\` ENUM('ADMIN','MEMBER') NOT NULL DEFAULT 'MEMBER';" || echo "ALTER TABLE failed (might be safe to continue)"
+-fi
++echo "Waiting for MySQL at $MYSQL_HOST..."
++
++# Helper that prefers a plain connection, falls back to --ssl=0 and --ssl-mode=DISABLED for compatibility across client versions
++mysql_query() {
++  # Try without ssl flags (may fail with TLS errors)
++  if OUTPUT=$(mysql -h "$MYSQL_HOST" -u"$MYSQL_USER" -p"$MYSQL_PASS" -N -e "$1" 2>/dev/null); then
++    echo "$OUTPUT"
++    return 0
++  fi
++  # Try older clients' flag
++  if OUTPUT=$(mysql -h "$MYSQL_HOST" -u"$MYSQL_USER" -p"$MYSQL_PASS" --ssl=0 -N -e "$1" 2>/dev/null); then
++    echo "$OUTPUT"
++    return 0
++  fi
++  # Try modern ssl-mode flag
++  if OUTPUT=$(mysql -h "$MYSQL_HOST" -u"$MYSQL_USER" -p"$MYSQL_PASS" --ssl-mode=DISABLED -N -e "$1" 2>/dev/null); then
++    echo "$OUTPUT"
++    return 0
++  fi
++  return 1
++}
++
++until mysql_query "SELECT 1" > /dev/null 2>&1; do
++  sleep 1
++done
++
++echo "Checking for 'role' column in members table..."
++ROLE_EXISTS=$(mysql_query "SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='members' AND COLUMN_NAME='role';" 2>/dev/null || echo 0)
++
++if [ "$ROLE_EXISTS" -eq "0" ]; then
++  echo "Adding 'role' column..."
++  mysql_query "ALTER TABLE members ADD COLUMN \`role\` ENUM('ADMIN','MEMBER') NOT NULL DEFAULT 'MEMBER';" || echo "ALTER TABLE failed (might be safe to continue)"
++fi
+*** End Patch
